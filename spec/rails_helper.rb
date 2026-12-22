@@ -10,6 +10,24 @@ abort("The Rails environment is running in production mode!") if Rails.env.produ
 require 'rspec/rails'
 require "view_component/test_helpers"
 require 'webmock/rspec'
+require "capybara/selenium/driver_specializations/chrome_driver"
+
+# Chrome rejects Capybara 3.40's wildcard origin when resetting browser storage.
+# Use the Selenium browser APIs instead of Chrome DevTools' Storage.clearDataForOrigin.
+module ChromeBrowserStateReset
+  def reset!
+    switch_to_window(window_handles.first)
+    window_handles.slice(1..).each { |window| close_window(window) }
+    clear_storage
+    delete_all_cookies
+    @browser.navigate.to("about:blank")
+  rescue *unhandled_alert_errors
+    accept_unhandled_reset_alert
+    retry
+  end
+end
+
+Capybara::Selenium::Driver::ChromeDriver.prepend(ChromeBrowserStateReset)
 
 WebMock.disable_net_connect!(allow_localhost: true)
 # Add additional requires below this line. Rails is not loaded until this point!
